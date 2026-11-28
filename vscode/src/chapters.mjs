@@ -21,7 +21,7 @@ export function retitleEdit(rawLines, title) {
   const i = headingIndex(rawLines);
   if (i === -1) return { line: 0, remove: 0, insert: [t ? `# ${t}` : '#', ''] };
   const line = rawLines[i];
-  const text = line.startsWith('【') ? line.replace(/^【.*】/, `【${t}】`) : t ? `${line[0]} ${t}` : line[0];
+  const text = line.startsWith('【') ? line.replace(/^【.*】/, () => `【${t}】`) : t ? `${line[0]} ${t}` : line[0];
   return { line: i, remove: 1, insert: [text] };
 }
 
