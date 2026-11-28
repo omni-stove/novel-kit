@@ -223,7 +223,8 @@ export function headingOf(lines) {
 /**
  * 作品の目次。filePath と同じディレクトリの本文ファイルを、PDF出力と同じ規則で章にまとめる
  * （【】の見出しで始まるファイルから新しい章。番号はプレビューと同じで、parts を渡せば「部-章」）。
- * 返す値: { language, chapters }。章: { label, title, file: 先頭のファイル, count, files: [{ file, count }] }。count は日本語は文字数、英語は語数
+ * 返す値: { language, chapters }。章: { label, title, file: 先頭のファイル, count, files: [{ file, count, heading }] }。count は日本語は文字数、英語は語数。
+ * heading: ファイルが見出しで始まればその題（題が無ければ ''）、始まらなければ null
  */
 export function buildOutline(filePath, { linesOf = readLines, parts = null } = {}) {
   const workFiles = listWorkFiles(filePath);
@@ -245,7 +246,7 @@ export function buildOutline(filePath, { linesOf = readLines, parts = null } = {
       chapters.push({ label: labels[i], title: heads[i] || null, file, count: 0, files: [] });
     }
     const chapter = chapters.at(-1);
-    chapter.files.push({ file, count });
+    chapter.files.push({ file, count, heading: heads[i] });
     chapter.count += count;
   });
   return { language, chapters };
@@ -361,6 +362,7 @@ if (import.meta.vitest) {
             ['2', null, 1, ['030.txt']],
           ]);
           expect(chapters.map((ch) => ch.file)).toEqual([join(dir, '010.txt'), join(dir, '030.txt')]);
+          expect(chapters.flatMap((ch) => ch.files.map((f) => f.heading))).toEqual(['旅立ち', null, '']);
         },
       );
     });

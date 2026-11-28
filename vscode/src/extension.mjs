@@ -26,6 +26,7 @@ import { countTextChars, readLines, splitLines, splitRawLines, stripInlineMarkup
 import { createTokenizer } from '../../src/lib/tokenizer.mjs';
 import { parsePageSpec } from '../../src/pdf.mjs';
 import { backupMessage, backupPlan } from './backup.mjs';
+import { joinEdit, retitleEdit } from './chapters.mjs';
 import {
   buildDocument,
   buildOutline,
@@ -1198,9 +1199,22 @@ const formatCount = (n, language) =>
     : vscode.l10n.t('{0} chars', n.toLocaleString('ja-JP'));
 
 /**
- * 目次の項目。files: 項目のファイル（章なら章のファイルすべて）。siblings: 同じ階層の項目（上へ・下へ移動の相手を探す）
- * @typedef {vscode.TreeItem & { files?: string[], siblings?: OutlineItem[], children?: OutlineItem[] }} OutlineItem
+ * 目次の項目。files: 項目のファイル（章なら章のファイルすべて）。siblings: 同じ階層の項目（上へ・下へ移動の相手を探す）。
+ * heading: 項目の先頭のファイルの見出しの題（題が無ければ ''、見出しで始まらなければ null）
+ * @typedef {vscode.TreeItem & { files?: string[], heading?: string | null, siblings?: OutlineItem[], children?: OutlineItem[] }} OutlineItem
  */
+
+/**
+ * 目次の項目の contextValue。右クリックに出す操作を、先頭のファイルが章の頭か・見出しを持つかで選ぶ
+ * （chapterHead: 章題を変える、joinable: 前の章の続きにする、continuation: ここから新しい章にする）
+ */
+function outlineContext(heading, isFirstFile) {
+  const flags = ['manuscript'];
+  if (heading !== null || isFirstFile) flags.push('chapterHead');
+  if (heading !== null && !isFirstFile) flags.push('joinable');
+  if (heading === null && !isFirstFile) flags.push('continuation');
+  return flags.join(' ');
+}
 
 /** エクスプローラーの目次。章ごとの項目と、複数ファイルの章はその下にファイルを並べる（数は日本語は文字数、英語は語数） */
 const outlineProvider = {
@@ -1212,15 +1226,17 @@ const outlineProvider = {
     const { parts } = settingsFor({ uri: vscode.Uri.file(outlineFile) });
     const { language, chapters } = buildOutline(outlineFile, { linesOf, parts });
     const current = activeManuscript()?.uri.fsPath;
-    const fileItem = ({ file, count }) => {
+    const firstFile = chapters[0]?.file;
+    const fileItem = ({ file, count, heading }) => {
       /** @type {OutlineItem} */
       const item = new vscode.TreeItem(basename(file));
       item.description = formatCount(count, language);
       item.resourceUri = vscode.Uri.file(file);
       item.iconPath = new vscode.ThemeIcon(file === current ? 'edit' : 'file');
       item.command = { command: 'novelPreview.openFromOutline', title: vscode.l10n.t('Open'), arguments: [file] };
-      item.contextValue = 'manuscript';
+      item.contextValue = outlineContext(heading, file === firstFile);
       item.files = [file];
+      item.heading = heading;
       return item;
     };
     const items = chapters.map((ch) => {
@@ -1237,8 +1253,9 @@ const outlineProvider = {
       item.tooltip = ch.files.map((f) => basename(f.file)).join('\n');
       item.iconPath = new vscode.ThemeIcon(single && ch.file === current ? 'edit' : 'book');
       item.command = { command: 'novelPreview.openFromOutline', title: vscode.l10n.t('Open'), arguments: [ch.file] };
-      item.contextValue = 'manuscript';
+      item.contextValue = outlineContext(ch.files[0].heading, ch.file === firstFile);
       item.files = ch.files.map((f) => f.file);
+      item.heading = ch.files[0].heading;
       item.children = single ? [] : ch.files.map(fileItem);
       for (const child of item.children) child.siblings = item.children;
       return item;
@@ -1288,6 +1305,71 @@ async function moveOutlineItem(item, step) {
     return;
   }
   await renumberWork(files, moveFiles(files, item.files, target));
+}
+
+/**
+ * file の見出しの行を edit（rawLines から { line, remove, insert } を作る関数）のとおりに書き換える。
+ * 開いているエディタの未保存の編集にも重ねられるよう WorkspaceEdit で書き換え、書き換える前に未保存の編集が無ければ保存する
+ */
+async function editHeading(file, edit) {
+  const doc = await vscode.workspace.openTextDocument(vscode.Uri.file(file));
+  const change = edit(splitRawLines(doc.getText()));
+  if (!change) return;
+  const wasDirty = doc.isDirty;
+  const eol = doc.eol === vscode.EndOfLine.CRLF ? '\r\n' : '\n';
+  const workspaceEdit = new vscode.WorkspaceEdit();
+  workspaceEdit.replace(
+    doc.uri,
+    new vscode.Range(change.line, 0, change.line + change.remove, 0),
+    change.insert.map((l) => l + eol).join(''),
+  );
+  if (!(await vscode.workspace.applyEdit(workspaceEdit))) {
+    vscode.window.showErrorMessage(vscode.l10n.t('Could not rewrite {0}.', basename(file)));
+    return;
+  }
+  if (!wasDirty) await doc.save();
+  updateStatusBar();
+}
+
+/** 目次の項目の章題を変える。見出しで始まらない先頭のファイル（1章）なら見出しを足す */
+async function retitleChapter(item) {
+  const file = item?.files?.[0];
+  if (!file) return;
+  const title = await vscode.window.showInputBox({
+    title: vscode.l10n.t('Chapter Title ({0})', basename(file)),
+    prompt: vscode.l10n.t('Leave it empty for a chapter without a title.'),
+    value: item.heading ?? '',
+  });
+  if (title === undefined || title.trim() === item.heading) return;
+  await editHeading(file, (lines) => retitleEdit(lines, title));
+}
+
+/** 見出しで始まらないファイルに見出しを足して、そこから新しい章にする */
+async function startChapter(item) {
+  const file = item?.files?.[0];
+  if (!file) return;
+  const title = await vscode.window.showInputBox({
+    title: vscode.l10n.t('New Chapter from {0}', basename(file)),
+    prompt: vscode.l10n.t('Chapter title. Leave it empty for a chapter without a title.'),
+  });
+  if (title === undefined) return;
+  await editHeading(file, (lines) => retitleEdit(lines, title));
+}
+
+/** 章の頭のファイルの見出しを消して、前の章の続きにする。題が消えるので、題があれば確かめてから行う */
+async function joinPreviousChapter(item) {
+  const file = item?.files?.[0];
+  if (!file) return;
+  if (item.heading) {
+    const ok = vscode.l10n.t('Join');
+    const answer = await vscode.window.showWarningMessage(
+      vscode.l10n.t('Join {0} to the previous chapter?', basename(file)),
+      { modal: true, detail: vscode.l10n.t('The heading "{0}" is removed from the file.', item.heading) },
+      ok,
+    );
+    if (answer !== ok) return;
+  }
+  await editHeading(file, joinEdit);
 }
 
 /** 目次の並びのまま、ファイル名の先頭の番号を振り直す */
@@ -1869,6 +1951,9 @@ export function activate(ctx) {
     vscode.commands.registerCommand('novelPreview.moveUp', (item) => moveOutlineItem(item, -1)),
     vscode.commands.registerCommand('novelPreview.moveDown', (item) => moveOutlineItem(item, 1)),
     vscode.commands.registerCommand('novelPreview.renumberFiles', renumberOutline),
+    vscode.commands.registerCommand('novelPreview.retitleChapter', retitleChapter),
+    vscode.commands.registerCommand('novelPreview.startChapter', startChapter),
+    vscode.commands.registerCommand('novelPreview.joinPreviousChapter', joinPreviousChapter),
     outlineChanged,
     outlineView,
     outlineView.onDidChangeVisibility(refreshOutline),

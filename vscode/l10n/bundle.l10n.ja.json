@@ -314,5 +314,13 @@
   "Text area position": "版面の位置",
   "Align to the top (left)": "天（横書きは左）に揃える",
   "Center between the top and bottom (left and right)": "天地（横書きは左右）中央",
-  "Applies when the characters are made smaller so that ruby fits between the lines": "行間にルビが収まるよう文字を小さくしたときの、余りの置き方"
+  "Applies when the characters are made smaller so that ruby fits between the lines": "行間にルビが収まるよう文字を小さくしたときの、余りの置き方",
+  "Could not rewrite {0}.": "{0} を書き換えられませんでした。",
+  "Chapter Title ({0})": "章題（{0}）",
+  "Leave it empty for a chapter without a title.": "空にすると題の無い章になります。",
+  "New Chapter from {0}": "{0} から新しい章",
+  "Chapter title. Leave it empty for a chapter without a title.": "章題。空にすると題の無い章になります。",
+  "Join": "続きにする",
+  "Join {0} to the previous chapter?": "{0} を前の章の続きにしますか？",
+  "The heading \"{0}\" is removed from the file.": "ファイルから見出し「{0}」を消します。"
 }
