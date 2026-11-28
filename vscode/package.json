@@ -142,6 +142,21 @@
         "icon": "$(list-ordered)"
       },
       {
+        "command": "novelPreview.retitleChapter",
+        "title": "%command.retitleChapter%",
+        "category": "%category%"
+      },
+      {
+        "command": "novelPreview.startChapter",
+        "title": "%command.startChapter%",
+        "category": "%category%"
+      },
+      {
+        "command": "novelPreview.joinPreviousChapter",
+        "title": "%command.joinPreviousChapter%",
+        "category": "%category%"
+      },
+      {
         "command": "novelPreview.revealLine",
         "title": "%command.revealLine%",
         "category": "%category%"
@@ -248,6 +263,18 @@
           "when": "novelPreview.hasManuscript"
         },
         {
+          "command": "novelPreview.retitleChapter",
+          "when": "false"
+        },
+        {
+          "command": "novelPreview.startChapter",
+          "when": "false"
+        },
+        {
+          "command": "novelPreview.joinPreviousChapter",
+          "when": "false"
+        },
+        {
           "command": "novelPreview.revealLine",
           "when": "false"
         },
@@ -288,26 +315,41 @@
           "group": "navigation@2"
         },
         {
-          "command": "novelPreview.backup",
-          "when": "view == novelPreview.outline && config.novelPreview.show.backup",
+          "command": "novelPreview.renumberFiles",
+          "when": "view == novelPreview.outline",
           "group": "navigation@3"
         },
         {
-          "command": "novelPreview.renumberFiles",
-          "when": "view == novelPreview.outline",
-          "group": "1_order@1"
+          "command": "novelPreview.backup",
+          "when": "view == novelPreview.outline && config.novelPreview.show.backup",
+          "group": "navigation@4"
         }
       ],
       "view/item/context": [
         {
           "command": "novelPreview.moveUp",
-          "when": "view == novelPreview.outline && viewItem == manuscript",
+          "when": "view == novelPreview.outline && viewItem =~ /^manuscript\\b/",
           "group": "1_order@1"
         },
         {
           "command": "novelPreview.moveDown",
-          "when": "view == novelPreview.outline && viewItem == manuscript",
+          "when": "view == novelPreview.outline && viewItem =~ /^manuscript\\b/",
           "group": "1_order@2"
+        },
+        {
+          "command": "novelPreview.retitleChapter",
+          "when": "view == novelPreview.outline && viewItem =~ /\\bchapterHead\\b/",
+          "group": "2_chapter@1"
+        },
+        {
+          "command": "novelPreview.startChapter",
+          "when": "view == novelPreview.outline && viewItem =~ /\\bcontinuation\\b/",
+          "group": "2_chapter@2"
+        },
+        {
+          "command": "novelPreview.joinPreviousChapter",
+          "when": "view == novelPreview.outline && viewItem =~ /\\bjoinable\\b/",
+          "group": "2_chapter@3"
         }
       ],
       "explorer/context": [

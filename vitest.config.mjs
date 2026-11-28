@@ -6,6 +6,7 @@ export default defineConfig({
     includeSource: [
       'src/**/*.mjs',
       'vscode/src/backup.mjs',
+      'vscode/src/chapters.mjs',
       'vscode/src/document.mjs',
       'vscode/src/ipadic.mjs',
       'vscode/src/l10n.mjs',
