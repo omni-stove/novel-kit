@@ -16,18 +16,36 @@ const prefixOf = (file) => basename(file).match(PREFIX)?.[0] ?? null;
 /**
  * files（作品の並び）から moving を取り出し、target（落とした先の項目のファイル。null なら末尾）の位置へ入れた並びを返す。
  * 下へ動かすときは target の後ろ、上へ動かすときは target の前に入れる（隣の項目に落とせば入れ替わる）。
+ * heads（章の頭のファイル。作品の先頭のファイルは見出しが無くても章の頭）を渡すと、章立てが崩れないよう落とす先を寄せる。
+ * - 章の頭から動かすときは、target を target のある章全体に広げる（章の途中に入れて、落とした先の章を分けない）
+ * - 章の頭でないファイルを別の章の頭へ上から落とすときは、その章の後ろに入れる（頭の前に入れると、ひとつ前の章に入ってしまう）
  * moving が files に無い・target が moving だけのときは files のまま
  */
-export function moveFiles(files, moving, target = null) {
+export function moveFiles(files, moving, target = null, heads = null) {
   const set = new Set(moving);
   const picked = files.filter((f) => set.has(f));
   if (picked.length === 0) return [...files];
   const rest = files.filter((f) => !set.has(f));
   if (!target) return [...rest, ...picked];
-  const anchors = target.filter((f) => !set.has(f) && files.includes(f));
+  let anchors = target.filter((f) => !set.has(f) && files.includes(f));
   if (anchors.length === 0) return [...files];
   const down = files.indexOf(anchors[0]) > files.indexOf(picked[0]);
-  const at = down ? rest.indexOf(anchors.at(-1)) + 1 : rest.indexOf(anchors[0]);
+  let after = down;
+  if (heads) {
+    const headSet = new Set(heads);
+    const isHead = (f) => f === files[0] || headSet.has(f);
+    const chapterOf = new Map();
+    let chapter = -1;
+    for (const f of files) chapterOf.set(f, isHead(f) ? ++chapter : chapter);
+    const first = chapterOf.get(anchors[0]);
+    const last = chapterOf.get(anchors.at(-1));
+    if (isHead(picked[0])) {
+      anchors = rest.filter((f) => chapterOf.get(f) >= first && chapterOf.get(f) <= last);
+    } else if (!down && isHead(anchors[0]) && first !== chapterOf.get(picked[0])) {
+      after = true;
+    }
+  }
+  const at = after ? rest.indexOf(anchors.at(-1)) + 1 : rest.indexOf(anchors[0]);
   return [...rest.slice(0, at), ...picked, ...rest.slice(at)];
 }
 
@@ -88,6 +106,28 @@ if (import.meta.vitest) {
       expect(moveFiles(files, ['b', 'c'], ['c'])).toEqual(files);
       expect(moveFiles(files, ['x'], ['a'])).toEqual(files);
       expect(moveFiles(files, ['a'], ['x'])).toEqual(files);
+    });
+
+    describe('heads を渡すと章立てを崩さない（章: [a b] [c] [d e]）', () => {
+      const heads = ['a', 'c', 'd'];
+      test('章の頭でないファイルを、ファイル1つの章へ上から落とすとその章の後ろに入る', () => {
+        expect(moveFiles(files, ['e'], ['c'], heads)).toEqual(['a', 'b', 'c', 'e', 'd']);
+        expect(moveFiles(files, ['b'], ['c'], heads)).toEqual(['a', 'c', 'b', 'd', 'e']);
+      });
+      test('別の章の頭のファイルや章へ上から落とすと、その章の中（後ろ）に入る', () => {
+        const more = [...files, 'f', 'g'];
+        const moreHeads = [...heads, 'f'];
+        expect(moveFiles(more, ['g'], ['d'], moreHeads)).toEqual(['a', 'b', 'c', 'd', 'g', 'e', 'f']);
+        expect(moveFiles(more, ['g'], ['d', 'e'], moreHeads)).toEqual(['a', 'b', 'c', 'd', 'e', 'g', 'f']);
+      });
+      test('同じ章の中では、頭の前へも入れ替わる', () => {
+        expect(moveFiles(files, ['e'], ['d'], heads)).toEqual(['a', 'b', 'c', 'e', 'd']);
+      });
+      test('章の頭から動かすときは、落とした先の章を分けずに章ごと飛び越える', () => {
+        expect(moveFiles(files, ['c'], ['d'], heads)).toEqual(['a', 'b', 'd', 'e', 'c']);
+        expect(moveFiles(files, ['d', 'e'], ['b'], heads)).toEqual(['d', 'e', 'a', 'b', 'c']);
+        expect(moveFiles(files, ['a', 'b'], ['d'], heads)).toEqual(['c', 'd', 'e', 'a', 'b']);
+      });
     });
   });
 
