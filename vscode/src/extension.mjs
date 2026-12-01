@@ -1265,10 +1265,19 @@ const outlineProvider = {
   },
 };
 
+/** いまの目次の章の頭のファイル（moveFiles に渡して、並べ替えで章立てが崩れないようにする） */
+function outlineChapterHeads() {
+  const { parts } = settingsFor({ uri: vscode.Uri.file(outlineFile) });
+  return buildOutline(outlineFile, { linesOf, parts }).chapters.map((ch) => ch.file);
+}
+
 /** 目次のドラッグ＆ドロップで運ぶ、動かすファイルの配列（JSON） */
 const OUTLINE_FILES_MIME = 'application/vnd.novelpreview.outline-files';
 
-/** 目次の項目をドラッグして、落とした項目と入れ替える（下へは後ろ、上へは前に入る。空いたところに落とせば末尾） */
+/**
+ * 目次の項目をドラッグして、落とした項目と入れ替える（下へは後ろ、上へは前に入る。空いたところに落とせば末尾）。
+ * 章は落とした先の章を分けずに動き、章の頭でないファイルを別の章へ落とすとその章の中に入る
+ */
 const outlineDragAndDrop = {
   dragMimeTypes: [OUTLINE_FILES_MIME],
   dropMimeTypes: [OUTLINE_FILES_MIME],
@@ -1282,7 +1291,7 @@ const outlineDragAndDrop = {
     const data = dataTransfer.get(OUTLINE_FILES_MIME);
     if (!data || !outlineFile) return;
     const files = listWorkFiles(outlineFile);
-    const order = moveFiles(files, JSON.parse(await data.asString()), target?.files ?? null);
+    const order = moveFiles(files, JSON.parse(await data.asString()), target?.files ?? null, outlineChapterHeads());
     if (order.some((f, i) => f !== files[i])) await renumberWork(files, order);
   },
 };
@@ -1304,7 +1313,7 @@ async function moveOutlineItem(item, step) {
     );
     return;
   }
-  await renumberWork(files, moveFiles(files, item.files, target));
+  await renumberWork(files, moveFiles(files, item.files, target, outlineChapterHeads()));
 }
 
 /**
