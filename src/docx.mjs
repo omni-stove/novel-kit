@@ -23,6 +23,7 @@
  *   --part 060,085,...    部の境界となるファイル名プレフィックス（novel pdf の --part と同じ）。
  *                         部の頭で改ページし、章番号を「部-章」にする
  *   --no-synopsis         梗概（synopsis.txt）を入れない
+ *   --synopsis-max N      梗概の字数の上限（空白を除いて数える）。超えたら警告し、--open でも開かない
  *   --coverless           表紙を作らず、梗概と本文の頭にタイトル・著者名を出す
  *   --blank-after-heading 章見出しと本文の間に空行を1行補う
  *   --scene-break <記号>  場面区切り（* の行）とファイルの継ぎ目に組む記号（既定: ＊）
@@ -35,7 +36,7 @@
 
 import { basename } from 'node:path';
 import { computeMetrics, DEFAULT_LAYOUT, PAPER_SIZES } from './layout.mjs';
-import { ARG, fail, openFile, parseCliArgs, requireOutput, runMain } from './lib/cli.mjs';
+import { ARG, fail, openFile, parseCliArgs, parseCount, requireOutput, runMain } from './lib/cli.mjs';
 import { rewriteDocx } from './lib/docx.mjs';
 import {
   CHARACTERS_FILENAME,
@@ -63,10 +64,12 @@ import {
 } from './lib/tategaki-docx.mjs';
 import {
   applyViewpointLabel,
+  countTextChars,
   getFilteredLines,
   isEpigraphLine,
   isViewpointLine,
   SCENE_BREAK_MARK,
+  stripInlineMarkup,
   trimBlankEdges,
 } from './lib/text-parser.mjs';
 
@@ -100,6 +103,7 @@ export function parseArgs(argv) {
       { key: 'chapterBreak', flags: ['--no-chapter-break'], value: false },
       ARG.parts,
       { key: 'noSynopsis', flags: ['--no-synopsis'] },
+      { key: 'synopsisMax', flags: ['--synopsis-max'], takesValue: true, parse: parseCount('--synopsis-max') },
       { key: 'coverless', flags: ['--coverless'] },
       { key: 'blankAfterHeading', flags: ['--blank-after-heading'] },
       ARG.sceneBreak,
@@ -220,7 +224,12 @@ export async function main(argv = process.argv.slice(2)) {
 
   const synopsisPath = args.noSynopsis ? null : findSidecarFile(inputFiles, args.files, SYNOPSIS_FILENAME);
   const synopsisLines = synopsisPath ? loadSynopsisLines(synopsisPath) : null;
-  if (synopsisPath) console.log(`梗概: ${basename(synopsisPath)}`);
+  const synopsisChars = synopsisLines ? countTextChars(stripInlineMarkup(synopsisLines.join('\n'))) : 0;
+  const synopsisOver = args.synopsisMax != null && synopsisChars > args.synopsisMax;
+  if (synopsisPath) {
+    const limit = args.synopsisMax == null ? '' : ` / ${args.synopsisMax.toLocaleString()}字`;
+    console.log(`梗概: ${basename(synopsisPath)}（${synopsisChars.toLocaleString()}字${limit}）`);
+  }
 
   const heading = titleParagraphs(args.title, args.author, fontHalfPt);
   const headParagraphs = args.coverless && heading.length > 0 ? [...heading, paragraphXml('')] : [];
@@ -256,13 +265,17 @@ export async function main(argv = process.argv.slice(2)) {
     `${cols}字×${rows}行・${fontHalfPt / 2}pt / 文字数: ${countBodyChars(lines).toLocaleString()}字 / 本文 約${pages}ページ`,
   );
 
+  if (synopsisOver) {
+    console.warn(`⚠️ 梗概が上限を${(synopsisChars - args.synopsisMax).toLocaleString()}字超えています`);
+    return;
+  }
   if (args.open) openFile(args.output);
 }
 
 runMain(import.meta.url, main);
 
 if (import.meta.vitest) {
-  const { describe, test, expect } = import.meta.vitest;
+  const { describe, test, expect, vi } = import.meta.vitest;
   const { mkdtempSync, readFileSync, rmSync, writeFileSync } = await import('node:fs');
   const { tmpdir } = await import('node:os');
   const { join } = await import('node:path');
@@ -345,6 +358,21 @@ if (import.meta.vitest) {
           expect(xml.match(/<w:br w:type="page"\/>/g)).toHaveLength(2);
         },
       ));
+    test('梗概の字数をルビと空白を除いて数え、--synopsis-max を超えたら警告する', () =>
+      withWork({ '010.txt': '本文\n', 'synopsis.txt': '　|梗概《こうがい》の\n本文\n' }, async (dir) => {
+        const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+        try {
+          await main(['-o', join(dir, 'a.docx'), '--synopsis-max', '5', dir]);
+          expect(log).toHaveBeenCalledWith('梗概: synopsis.txt（5字 / 5字）');
+          expect(warn).not.toHaveBeenCalled();
+          await main(['-o', join(dir, 'b.docx'), '--synopsis-max', '3', dir]);
+          expect(warn).toHaveBeenCalledWith('⚠️ 梗概が上限を2字超えています');
+        } finally {
+          log.mockRestore();
+          warn.mockRestore();
+        }
+      }));
     test('--coverless --no-synopsis なら前付を作らず、本文の頭にタイトルを出す', () =>
       withWork({ '010.txt': '本文\n', 'synopsis.txt': '梗概\n' }, async (dir) => {
         const out = join(dir, 'out.docx');

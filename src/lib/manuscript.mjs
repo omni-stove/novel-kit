@@ -197,7 +197,7 @@ export function parseWithSectionNumbering(filePaths, parseFn, options = {}) {
  * 原稿用紙換算（cols字詰めで何行・何字か）を { rows, chars } で返す。
  * メタ行、前後の余白行、場面区切りの行は数えない。視点行【】は章タイトルとして1行と数え、【】内は字数に含めない（後ろに足した Subhead: は含める）。
  * 青空文庫の改ページ・字下げ範囲の注記行は数えず、行内の注記は除いて数える。
- * 印刷時の改ページや挿入行は含めない連続換算で、出力実態に合わせた枚数は check-manuscript-format が数える。
+ * 印刷時の改ページや挿入行は含めない連続換算で、出力実態に合わせた枚数は novel count --min / --max が数える。
  */
 export function countGenkoRows(lines, cols) {
   let rows = 0;
