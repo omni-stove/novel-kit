@@ -43,7 +43,7 @@
  *   epub       EPUB。縦書きか横書きかはレイアウトの writingMode。chapterBreak, blankAfterHeading
  *   rtf        日本語原稿の RTF。rubyParens, chapterBreak, blankAfterHeading, contact
  *   rtf-en     英語投稿用（Shunn 形式）の RTF。rubyParens, chapterBreak, contact
- *   docx       縦書きの Word 文書。coverless, chapterBreak, synopsis, blankAfterHeading。
+ *   docx       縦書きの Word 文書。coverless, chapterBreak, synopsis, synopsisMax（梗概の字数の上限）, blankAfterHeading。
  *              用紙・余白・字数×行数はレイアウトのまま Word のページ設定に入れる（横書きのレイアウトでも縦書きで組む）
  *   split      章ごとの txt（out はディレクトリ）。input はディレクトリ1つ
  *   merge      1つにまとめた txt。input はディレクトリ1つ。rubyParens, blankAfterHeading
@@ -199,6 +199,7 @@ function docxArgs(output, config, { warn }) {
     ...flag(output.coverless, '--coverless'),
     ...flag(output.chapterBreak === false, '--no-chapter-break'),
     ...flag(output.synopsis === false, '--no-synopsis'),
+    ...option(output.synopsisMax, '--synopsis-max'),
     ...flag(output.blankAfterHeading, '--blank-after-heading'),
     ...option(config.parts?.join(','), '--part'),
     ...sceneBreakArgs(output, config.sceneBreak?.ja),
@@ -284,6 +285,7 @@ const KEYS_BY_FORMAT = {
     'coverless',
     'chapterBreak',
     'synopsis',
+    'synopsisMax',
     'blankAfterHeading',
   ],
   split: TEXT_KEYS,
@@ -570,6 +572,9 @@ if (import.meta.vitest) {
       );
       expect(warnings).toEqual([expect.stringContaining('縦書き')]);
       expect(argvOf({ format: 'docx', out: 'a.docx' })).not.toContain('--portrait');
+      expect(argvOf({ format: 'docx', out: 'a.docx', synopsisMax: 800 })).toEqual(
+        expect.arrayContaining(['--synopsis-max', '800']),
+      );
     });
 
     test('場面区切りは出力ごとの指定、無ければ作品の sceneBreak（pdf-en は english、rtf-en は出力ごとだけ）を渡す', () => {

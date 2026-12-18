@@ -302,6 +302,11 @@
           "type": "boolean",
           "description": "false で梗概（synopsis.txt）を入れない"
         },
+        "synopsisMax": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "梗概の字数の上限（空白を除いて数える）。超えたら警告する（docx）"
+        },
         "synopsisOnTitle": {
           "type": "boolean",
           "description": "梗概をタイトルページに出す"

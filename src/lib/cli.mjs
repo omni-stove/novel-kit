@@ -56,6 +56,13 @@ export function parseSceneBreakIndent(value) {
   return n;
 }
 
+/** 1以上の整数を受け取るオプションの parse を作る。flag はエラーに出すオプション名 */
+export const parseCount = (flag) => (value) => {
+  const n = Number(value);
+  if (!Number.isInteger(n) || n < 1) fail(`${flag} は 1 以上の整数で指定してください`);
+  return n;
+};
+
 export const ARG = {
   output: { key: 'output', flags: ['-o', '--output'], takesValue: true },
   title: { key: 'title', flags: ['--title'], takesValue: true },

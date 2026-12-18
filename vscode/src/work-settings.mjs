@@ -94,6 +94,7 @@ const fieldLabels = () => ({
   chapterBreak: t('New page for each chapter'),
   pageBreak: t('New page for each chapter (same as chapterBreak)'),
   synopsis: t('Include the synopsis'),
+  synopsisMax: t('Synopsis character limit'),
   synopsisOnTitle: t('Synopsis on the title page'),
   blankAfterHeading: t('Blank line after chapter headings'),
   review: t('For first readers (about the first 20,000 characters)'),
@@ -155,6 +156,7 @@ const fieldDescriptions = () => ({
     ),
     pageBreak: t('Same as chapterBreak. false to not start a new page for each chapter (pdf)'),
     synopsis: t('false to leave out the synopsis (synopsis.txt)'),
+    synopsisMax: t('Character limit of the synopsis (not counting whitespace). Warns when it is exceeded (docx)'),
     synopsisOnTitle: t('Put the synopsis on the title page'),
     blankAfterHeading: t(
       'Add a blank line between chapter headings (viewpoint lines) and the body (pdf / novel-pdf / epub / rtf / docx / merge)',
