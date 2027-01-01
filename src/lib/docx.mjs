@@ -6,9 +6,13 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import JSZip from 'jszip';
 
-/** 縦書きに流し込むため半角英数を全角化する。記号や日本語はそのまま。 */
+/** 縦書きに流し込むため、半角英数とプライム（' ′ ″）を全角化する。ほかの記号や日本語はそのまま。 */
+// ′ ″ を全角の ＇ ＂ に替えるのは、縦書きで ′ ″ が半角の ' と同じく横に倒れるため
 export function toFullWidth(text) {
-  return text.replace(/[a-zA-Z0-9]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0xfee0));
+  return text
+    .replace(/[a-zA-Z0-9']/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0xfee0))
+    .replace(/′/g, '＇')
+    .replace(/″/g, '＂');
 }
 
 /**
@@ -21,7 +25,7 @@ export function toVerticalBase(text) {
   return text.replace(/[—―]/g, '―').replace(/[→←↑↓]/g, (m) => ({ '→': '↓', '←': '↑', '↑': '←', '↓': '→' })[m]);
 }
 
-/** toVerticalBase で字形を置き換えたうえで半角英数を全角化する。 */
+/** toVerticalBase で字形を置き換えたうえで toFullWidth で全角化する。 */
 export function toVerticalText(text) {
   return toFullWidth(toVerticalBase(text));
 }
@@ -50,7 +54,10 @@ if (import.meta.vitest) {
   const { describe, test, expect } = import.meta.vitest;
 
   describe('toFullWidth', () => {
-    test('半角英数のみ全角化し、記号や日本語はそのまま', () => {
+    test('プライムは縦書きで倒れない全角の記号にする', () => {
+      expect(toFullWidth("朝倉'と三谷′と船″")).toBe('朝倉＇と三谷＇と船＂');
+    });
+    test('半角英数を全角化し、ほかの記号や日本語はそのまま', () => {
       expect(toFullWidth('abc12X')).toBe('ａｂｃ１２Ｘ');
       expect(toFullWidth('あ-1')).toBe('あ-１');
     });

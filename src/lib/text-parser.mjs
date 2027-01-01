@@ -451,6 +451,8 @@ export function escapeHtml(text, { vertical = true, separateSymbolClasses = fals
       });
       // mixed のままだとピリオドのグリフがセルの左下へ寄り列の中央からずれるため、1em の正方セル中央に描く
       r = r.replace(/\./g, () => phSpan('<span class="dot">.</span>'));
+      // mixed のままだと横に倒れ、半角の ' は1マスに満たない幅になって後ろの字がマス目からずれるため、1マスに立てる
+      r = r.replace(/['＇′″]/g, (c) => phSpan(`<span class="prime">${c === '″' ? c : '′'}</span>`));
       // ＝（外国人名の二重ハイフン）は mixed のままだと横倒しの二本線が左へずれるため、ダッシュとして組む
       if (separateSymbolClasses) {
         r = r.replace(/([—―\uFF0D\uFF1D]+)/g, '<span class="dash">$1</span>');
@@ -1308,6 +1310,18 @@ if (import.meta.vitest) {
     test('\u30EB\u30D3 |\u89AA\u300A\u3075\u308A\u300B \u3092 <ruby> \u306B\u5909\u63DB', () => {
       expect(escapeHtml('|\u6F22\u5B57\u300A\u304B\u3093\u3058\u300B', { vertical: false })).toBe(
         '<ruby>\u6F22\u5B57<rt>\u304B\u3093\u3058</rt></ruby>',
+      );
+    });
+    test("縦書きでは人名などに付けたプライム（' ＇ ′ ″）を1マスに立て、横書きではそのまま組む", () => {
+      for (const mark of ["'", '＇', '′']) {
+        expect(escapeHtml(`朝倉${mark}は`)).toBe('朝倉<span class="prime">′</span>は');
+      }
+      expect(escapeHtml('朝倉″は')).toBe('朝倉<span class="prime">″</span>は');
+      expect(escapeHtml("朝倉'は", { vertical: false })).toBe("朝倉'は");
+    });
+    test('傍点の中のプライムには点を打たない', () => {
+      expect(escapeHtml("《《朝倉'》》", { rubyLayout: true })).toBe(
+        '<span class="emphasis-dot">朝</span><span class="emphasis-dot">倉</span><span class="prime">′</span>',
       );
     });
     test('rubyLayout: 字数が同じなら親文字1字ごとに分け、ルビを親文字の頭から終わりまで広げる', () => {
