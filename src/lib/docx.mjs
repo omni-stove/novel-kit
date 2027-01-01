@@ -5,12 +5,13 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import JSZip from 'jszip';
+import { toFullWidthSymbols } from './text-parser.mjs';
 
-/** 縦書きに流し込むため、半角英数とプライム（' ′ ″）を全角化する。ほかの記号や日本語はそのまま。 */
+/** 縦書きに流し込むため、半角英数と , 、プライム（' ′ ″）、toFullWidthSymbols の記号を全角化する。ほかの記号や日本語はそのまま。 */
 // ′ ″ を全角の ＇ ＂ に替えるのは、縦書きで ′ ″ が半角の ' と同じく横に倒れるため
 export function toFullWidth(text) {
-  return text
-    .replace(/[a-zA-Z0-9']/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0xfee0))
+  return toFullWidthSymbols(text)
+    .replace(/[a-zA-Z0-9',]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0xfee0))
     .replace(/′/g, '＇')
     .replace(/″/g, '＂');
 }
@@ -56,6 +57,9 @@ if (import.meta.vitest) {
   describe('toFullWidth', () => {
     test('プライムは縦書きで倒れない全角の記号にする', () => {
       expect(toFullWidth("朝倉'と三谷′と船″")).toBe('朝倉＇と三谷＇と船＂');
+    });
+    test('半角の記号を全角化する', () => {
+      expect(toFullWidth('"あ"(い:う)50%,')).toBe('＂あ＂（い：う）５０％，');
     });
     test('半角英数を全角化し、ほかの記号や日本語はそのまま', () => {
       expect(toFullWidth('abc12X')).toBe('ａｂｃ１２Ｘ');
