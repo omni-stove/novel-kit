@@ -429,6 +429,9 @@ export function escapeHtml(text, { vertical = true, separateSymbolClasses = fals
       r = r.replace(new RegExp(RUBY_ASCII_ROMAN_RE, 'g'), (match) =>
         phSpan(`<span class="upright">${asciiRomanMap[match]}</span>`),
       );
+      // 字の向きに任せると、mixed の pdf では上下の矢印まで回り、upright の novel-pdf と epub では左右の矢印が行の向きに合わない
+      const verticalArrows = { '→': '↓', '←': '↑', '⇒': '⇓', '⇐': '⇑' };
+      r = r.replace(/[→←↑↓⇒⇐⇑⇓]/g, (c) => phSpan(`<span class="upright">${verticalArrows[c] ?? c}</span>`));
       r = r.replace(/[\u2160-\u216B\u2170-\u217B]+/g, (match) => {
         return [...match].map((c) => phSpan(`<span class="upright">${c}</span>`)).join('');
       });
@@ -1324,6 +1327,15 @@ if (import.meta.vitest) {
       expect(escapeHtml('|\u6F22\u5B57\u300A\u304B\u3093\u3058\u300B', { vertical: false })).toBe(
         '<ruby>\u6F22\u5B57<rt>\u304B\u3093\u3058</rt></ruby>',
       );
+    });
+    test('縦書きでは左右の矢印を行の向きに回し、上下の矢印は原稿の向きのまま立てる', () => {
+      const up = (c) => `<span class="upright">${c}</span>`;
+      expect(escapeHtml('→←↑↓')).toBe(['↓', '↑', '↑', '↓'].map(up).join(''));
+      expect(escapeHtml('⇒⇐⇑⇓')).toBe(['⇓', '⇑', '⇑', '⇓'].map(up).join(''));
+      expect(escapeHtml('→↑', { vertical: false })).toBe('→↑');
+    });
+    test('縦中横にした矢印は回さない', () => {
+      expect(escapeHtml(`右${TCY_OPEN}→${TCY_CLOSE}`)).toBe('右<span class="tcy">→</span>');
     });
     test("縦書きでは人名などに付けたプライム（' ＇ ′ ″）を1マスに立て、横書きではそのまま組む", () => {
       for (const mark of ["'", '＇', '′']) {
