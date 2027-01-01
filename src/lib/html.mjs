@@ -171,6 +171,14 @@ export const VERTICAL_GLYPH_CSS = `
       line-height: 0;
     }
 
+    /* .dot のような 1em の箱にすると前後で行を折り返せるようになり、「朝倉′」の ′ だけが行頭に落ちるため、
+       文字のまま立てて直前の字の右肩へ寄せる。 */
+    .prime {
+      text-orientation: upright;
+      position: relative;
+      left: 0.3em;
+    }
+
     .emphasis {
       text-emphasis: filled sesame;
       text-emphasis-position: over right;
