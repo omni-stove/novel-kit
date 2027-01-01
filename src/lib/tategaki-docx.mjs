@@ -467,7 +467,7 @@ if (import.meta.vitest) {
       expect(texts(lineToRunsXml('<<ABC>>'))).toEqual(['ABC']);
     });
     test('XML特殊文字をエスケープする', () => {
-      expect(texts(lineToRunsXml('＜&＞'))).toEqual(['＜&amp;＞']);
+      expect(texts(lineToRunsXml('<<A&B>>'))).toEqual(['A&amp;B']);
     });
   });
 

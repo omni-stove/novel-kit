@@ -313,6 +313,14 @@ export function escapeXml(text) {
   return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/** 半角の記号（" # $ % & ( ) : ; < = > [ ] { } ~ と £ ¥）を、縦書きで1マスに組まれる全角にする。ほかの文字はそのまま。 */
+export function toFullWidthSymbols(text) {
+  return text
+    .replace(/["#$%&():;<=>[\]{}~]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) + 0xfee0))
+    .replace(/£/g, '￡')
+    .replace(/¥/g, '￥');
+}
+
 /** ルビ1字は親文字の半分の大きさ。以下の長さの単位は親文字の em */
 const RUBY_SCALE = 0.5;
 /** ルビが隣の文字へはみ出してよい量の上限（ルビ1字分） */
@@ -401,7 +409,8 @@ export function escapeHtml(text, { vertical = true, separateSymbolClasses = fals
   };
 
   function processInnerText(t) {
-    let r = escapeXml(t);
+    // 全角化を後にすると、escapeXml が作る &quot; などの英字と記号が本文として1字ずつ組まれるため、先に済ませる
+    let r = escapeXml(vertical ? toFullWidthSymbols(t) : t);
     // 半角スペースのままだと HTML の空白コラプスで連続・行頭・行末のスペースが潰れるため、U+3000 にする
     r = r.replace(/ /g, '　');
     if (vertical) {
@@ -439,6 +448,10 @@ export function escapeHtml(text, { vertical = true, separateSymbolClasses = fals
         if (/^\d{1,2}$/.test(match)) return phSpan(`<span class="tcy">${match}</span>`);
         return [...converted].map((c) => phSpan(`<span class="upright">${c}</span>`)).join('');
       });
+      // 桁区切りの , は数字の並びの一部として組むので、全角化は数字の後にする
+      r = r.replace(/,/g, '，');
+      // 全角の字が無い記号は、字のまま立てる
+      r = r.replace(/[€°]/g, (c) => phSpan(`<span class="upright">${c}</span>`));
       // U+00D7（×）と U+00F7（÷）は数学記号なので除外
       const latinChar = 'a-zA-Z\\u00C0-\\u00D6\\u00D8-\\u00F6\\u00F8-\\u024F\\u1E00-\\u1EFF';
       const latinRe = new RegExp(`[${latinChar}]+(?:\\s[${latinChar}]+)*`, 'g');
@@ -1318,6 +1331,13 @@ if (import.meta.vitest) {
       }
       expect(escapeHtml('朝倉″は')).toBe('朝倉<span class="prime">″</span>は');
       expect(escapeHtml("朝倉'は", { vertical: false })).toBe("朝倉'は");
+    });
+    test('縦書きでは半角の記号を1マスに組み、HTML の特殊文字も実体参照に化けさせない', () => {
+      expect(escapeHtml('"風"と&と<あ>')).toBe('＂風＂と＆と＜あ＞');
+      expect(escapeHtml('(あ:い;う)[え]{お}%#$£¥,')).toBe('（あ：い；う）［え］｛お｝％＃＄￡￥，');
+      expect(escapeHtml('あ=い~う')).toBe('あ<span class="dash">＝</span>い<span class="dash">～</span>う');
+      expect(escapeHtml('€°')).toBe('<span class="upright">€</span><span class="upright">°</span>');
+      expect(escapeHtml('(あ:い)', { vertical: false })).toBe('(あ:い)');
     });
     test('傍点の中のプライムには点を打たない', () => {
       expect(escapeHtml("《《朝倉'》》", { rubyLayout: true })).toBe(
