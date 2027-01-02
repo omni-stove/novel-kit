@@ -23,7 +23,7 @@
     "typecheck": "tsc -p . && tsc -p vscode/media",
     "test": "vitest run",
     "test-watch": "vitest",
-    "release": "pnpm test && pnpm pack --out dist/%s-%v.tgz && gh release create \"cli-v$npm_package_version\" \"dist/novel-kit-$npm_package_version.tgz\" --repo omni-stove/novel-kit --title \"novel CLI $npm_package_version\" --generate-notes"
+    "release": "pnpm test && pnpm pack --out dist/%s-%v.tgz && gh release create \"cli-v$npm_package_version\" \"dist/novel-kit-$npm_package_version.tgz\" --repo omni-stove/novel-kit --title \"novel CLI $npm_package_version\" --target \"$(git rev-parse HEAD)\" --generate-notes"
   },
   "dependencies": {
     "@vivliostyle/cli": "^10.6.0",
