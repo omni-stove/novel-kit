@@ -26,6 +26,10 @@ run = "pnpm run test-watch"
 description = "Bundle the VS Code extension into vscode/dist"
 run = "pnpm --dir vscode run build"
 
+[ext-watch]
+description = "Rebuild the VS Code extension bundle on save"
+run = "pnpm --dir vscode run watch"
+
 [ext-package]
 description = "Build the VS Code extension and pack it as vscode/dist/novel-preview.vsix"
 run = "pnpm --dir vscode run package"
@@ -40,7 +44,7 @@ run = "pnpm --dir vscode run publish"
 
 [lint]
 description = "Biome lint and format check, knip for unused files, exports and dependencies, then actionlint for the workflows"
-run = ["biome check .", "pnpm --silent knip", "actionlint"]
+run = ["pnpm run lint", "pnpm --silent knip", "actionlint"]
 
 [typecheck]
 description = "tsc --noEmit over the JS (checkJs) for the engine, CLI, extension and webview"
@@ -52,7 +56,7 @@ run = "pnpm exec vitest run --coverage"
 
 [format]
 description = "Apply Biome's safe fixes and formatting"
-run = "biome check --write ."
+run = "pnpm exec biome check --write ."
 
 [ext-dev]
 description = "Open the sample work in an Extension Development Host window and rebuild the extension on save; the window reloads itself"
