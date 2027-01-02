@@ -10,7 +10,7 @@
     {
       "label": "ext-watch",
       "type": "shell",
-      "command": "pnpm --dir vscode run watch",
+      "command": "mise run ext-watch",
       "dependsOn": "ext-build",
       "isBackground": true,
       "problemMatcher": {
